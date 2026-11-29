@@ -46,5 +46,40 @@ export class VFS {
         if (parent.children.has(name)) throw new KernelError('EEXIST', abs);
         parent.children.set(name, this._newDir(mode));
     }
-    
+
+    mkdirp(path) {
+        let current = '';
+        for (const part of this.normalize('/', path).split('/').filter(Boolean)) {
+            current += '/' + part;
+            try { this.mkdir(current); }
+            catch (e) { if (e.code !== 'EEXIST') throw e; }
+        }
+    }
+
+    writeFile(path, content, mode = 0o644) {
+        const [parent, name, abs] = this._parent(path);
+        if (parent.children.get(name)?.type === 'dir') throw new KernelError('EISDIR', abs);
+        const data = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+        parent.children.set(name, { type: 'file', data, mode, uid: 0, gid: 0, mtime: Date.now() });
+    }
+
+    readFile(path) {
+        const node = this.resolve(path);
+        if (node.type === 'dir') throw new KernelError('EISDIR', path);
+        return node.data;
+    }
+
+    readdir(path) {
+        const node = this.resolve(path);
+        if (node.type === 'dir') throw new KernelError('ENOTDIR', path);
+        return [...node.children.keys()].sort();
+    }
+
+    stat(path) {
+        const n = this.resolve(path);
+        return {
+            type: n.type, mode: n.mode, uid: n.uid, gid: n.gid, mtime: n.mtime,
+            size: n.type === 'file' ? n.data.length : n.children.size,
+        };
+    }
 }
