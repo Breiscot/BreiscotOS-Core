@@ -1,0 +1,15 @@
+body {
+    margin: 0;
+    background: #111;
+}
+
+#screen {
+    margin: 0;
+    padding: 16px;
+    height: 100vh;
+    box-sizing: border-box;
+    overflow: auto;
+    color: #d4d4d4;
+    font: 14px/1.4 Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+}
