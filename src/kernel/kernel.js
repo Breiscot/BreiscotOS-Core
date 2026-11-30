@@ -39,7 +39,7 @@ export class Kernel {
     //  argv    : arg
     //  parent  : process of the father or undefined
 
-    spawn(path, argv, parent, fdmap = ()) {
+    spawn(path, argv, parent, fdmap = {}) {
         const abs = this.vfs.normalize(parent?.cwd ?? '/', path);
 
         const st = this.vfs.stat(abs);
@@ -60,5 +60,61 @@ export class Kernel {
         // Transform the text of the file in a function executable
         const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
         const main = new AsyncFunction('sys', 'argv', src.slice(5));
+
+        p.exit = (async () => {
+            const sys = this.makeSys(p);
+            let code = 0;
+            try {
+                code = (await main(sys, argv)) ?? 0;
+            } catch (e) {
+                code = 1;
+                await sys.write(2, argv[0] + ': ' + e.message + '\n').catch(() => {});
+            }
+            
+            // exit()
+            p.fds.forEach(f => f.close());
+            p.fds.clear();
+            p.state = 'Z';
+            p.exitCode = code;
+            return code;
+        })();
+
+        return p;
+    }
+
+    // That wait the end of a process
+    async waitpid(pid) {
+        const child = this.procs.get(pid);
+        if (!child) throw new KernelError('ECHILD', 'pid ' + pid);
+        const code = await child.exit;
+        this.procs.delete(pid);
+        return code;
+    }
+
+    // The system calls
+    makeSys(p) {
+        const enc = new TextEncoder();
+        const abs = path => this.vfs.normalize(p.cwd, path);
+
+        return {
+            pid: p.pid,
+            env: p.env,
+
+            read:   (fd, max = 4096) => p.get(fd).impl.read(max),
+            write:  (fd, data) => p.get(fd).impl.write(typeof data === 'string' ? enc.encode(data) : data),
+            close:  fd => { p.get(fd).close(); p.fds.delete(fd); },
+            pipe:   () => { const [r, w] = createPipe(); return [p.allocFd(r), p.allocFd(w)]; },
+
+            readFile:   path => this.vfs.readFile(abs(path)),
+            readdir:    path => this.vfs.readdir(abs(path)),
+            stat:       path => this.vfs.stat(abs(path)),
+
+            spawn: async (path, argv, map = {}) => {
+                const inherited = {};
+                for (const [childFd, parentFd] of Object.entries(map)) inherited[childFd] = p.get(parentFd);
+                return this.spawn(path, argv, p, inherited).pid;
+            },
+            waitpid: pid => this.waitpid(pid),
+        };
     }
 }
