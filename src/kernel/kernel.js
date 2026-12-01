@@ -47,7 +47,7 @@ export class Kernel {
         if ((st.mode & 0o111) === 0) throw new KernelError('EACCES', abs);
 
         const src = new TextDecoder().decode(this.vfs.readFile(abs));
-        if (!src.startsWith('#!js\n')) throw new KernelError('ENDEXEC', abs);
+        if (!src.startsWith('#!js\n')) throw new KernelError('ENOEXEC', abs);
 
         const env = { PATH: '/bin', HOME: '/root', ...(parent?.env ?? {}) };
         const p = new Process(this.nextPid++, parent?.pid ?? 0, env, parent?.cwd ?? '/');
