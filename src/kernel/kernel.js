@@ -41,17 +41,20 @@ export class Kernel {
 
     spawn(path, argv, parent, fdmap = {}) {
         const abs = this.vfs.normalize(parent?.cwd ?? '/', path);
-
         const st = this.vfs.stat(abs);
         if (st.type !== 'file') throw new KernelError('EACCES', abs);
         if ((st.mode & 0o111) === 0) throw new KernelError('EACCES', abs);
 
-        const src = new TextDecoder().decode(this.vfs.readFile(abs));
-        if (!src.startsWith('#!js\n')) throw new KernelError('ENOEXEC', abs);
+        let raw = new TextDecoder().decode(this.vfs.readFile(abs));
+        if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+        raw = raw.replace(/\r\n/g, '\n');
+        const n1 = raw.indexOf('\n');
+        const firstLine = (n1 === -1 ? raw : raw.slice(0, n1)).trim();
+        if (!firstLine.startsWith('#!js')) throw new KernelError('ENOEXEC', abs);
+        const code = n1 === -1 ? '' : raw.slice(n1 + 1);
 
         const env = { PATH: '/bin', HOME: '/root', ...(parent?.env ?? {}) };
         const p = new Process(this.nextPid++, parent?.pid ?? 0, env, parent?.cwd ?? '/');
-
         for (const [num, fileDesc] of Object.entries(fdmap)) {
             p.fds.set(Number(num), fileDesc.dup());
         }
@@ -59,15 +62,14 @@ export class Kernel {
 
         // Transform the text of the file in a function executable
         const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-        const main = new AsyncFunction('sys', 'argv', src.slice(5));
+        const main = new AsyncFunction('sys', 'argv', code);
 
         p.exit = (async () => {
             const sys = this.makeSys(p);
-            let code = 0;
-            try {
-                code = (await main(sys, argv)) ?? 0;
-            } catch (e) {
-                code = 1;
+            let ec = 0;
+            try { ec = (await main(sys, argv)) ?? 0; } 
+            catch (e) {
+                ec = 1;
                 await sys.write(2, argv[0] + ': ' + e.message + '\n').catch(() => {});
             }
             
@@ -75,8 +77,8 @@ export class Kernel {
             p.fds.forEach(f => f.close());
             p.fds.clear();
             p.state = 'Z';
-            p.exitCode = code;
-            return code;
+            p.exitCode = ec;
+            return ec;
         })();
 
         return p;
@@ -95,23 +97,21 @@ export class Kernel {
     makeSys(p) {
         const enc = new TextEncoder();
         const abs = path => this.vfs.normalize(p.cwd, path);
-
         return {
             pid: p.pid,
             env: p.env,
-
+            getcwd: () => p.cwd,
             read:   (fd, max = 4096) => p.get(fd).impl.read(max),
             write:  (fd, data) => p.get(fd).impl.write(typeof data === 'string' ? enc.encode(data) : data),
             close:  fd => { p.get(fd).close(); p.fds.delete(fd); },
             pipe:   () => { const [r, w] = createPipe(); return [p.allocFd(r), p.allocFd(w)]; },
-
             readFile:   path => this.vfs.readFile(abs(path)),
+            writeFile:  (path, data) => this.vfs.writeFile(abs(path), data),
             readdir:    path => this.vfs.readdir(abs(path)),
             stat:       path => this.vfs.stat(abs(path)),
-
             spawn: async (path, argv, map = {}) => {
                 const inherited = {};
-                for (const [childFd, parentFd] of Object.entries(map)) inherited[childFd] = p.get(parentFd);
+                for (const [cf, pf] of Object.entries(map)) inherited[cf] = p.get(pf);
                 return this.spawn(path, argv, p, inherited).pid;
             },
             waitpid: pid => this.waitpid(pid),
