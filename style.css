@@ -31,6 +31,94 @@ body {
     z-index: 10
 }
 
+#window{
+    position:fixed;
+    top:48px;
+    bottom:78px;
+    left:50%;
+    transform:translateX(-50%);
+    width:min(920px, 92vw);
+    background:rgba(10, 10, 12, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55)
+}
+
+#titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    color: #a1a1aa
+}
+
+.lights {
+    display: flex;
+    gap: 7px;
+    width: 52px
+}
+
+.lights i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display:block
+}
+
+.r {
+    background: #ff5f57
+}
+
+.y {
+    background: #febc2e
+}
+
+.g {
+    background: #28c840
+}
+
+#terminal {
+    flex: 1;
+    padding: 8px;
+    overflow: hidden;
+}
+
+#dock {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    padding: 8px 12px;
+    background: rgba(20, 20, 22, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    backdrop-filter: blur(20px)
+}
+
+.app {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, #2a2a2e, #17171a);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 20px
+}
+
+.app.active {
+    outline: 2px solid #4ade80;
+}
+
 #screen {
     margin: 0;
     padding: 16px;
