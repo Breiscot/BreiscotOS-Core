@@ -2,12 +2,21 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>BreiscotOS Core</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <pre id="screen"></pre>
-
+    <div id="wallpaper"></div>
+    <div id="menubar"><span class="logo">BreiscotOS Core</span></div>
+    <div id="window">
+        <div id="titlebar"><div class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="title">root — bsh — 80x24</div><div style="width:52px;"></div></div>
+        <div id="terminal"></div>
+    </div>
+    <div id="dock"><div class="app active">>_</div><div class="app">APP</div><div class="app">APP</div></div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
     <script type="module" src="src/main.js"></script>
 </body>
 </html>

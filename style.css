@@ -1,6 +1,34 @@
+*{box-sizing:border-box}
 body {
     margin: 0;
-    background: #111;
+    height: 100vh;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro", Inter, Segoe UI, Roboto, sans-serif;
+    color: #e4e4e7;
+    background: #09090b
+}
+
+#wallpaper {
+    position: fixed;
+    inset: 0;
+    background: url('https://i.pinimg.com/originals/02/3d/81/023d81bed1aada861567d2e68b1cfdb8.jpg') center/cover, linear-gradient(180deg, #1a1b26, #09090b); filter: saturate(1.1)
+}
+
+#menubar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 13px;
+    background:rgba(10, 10, 12, 0.6);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 10
 }
 
 #screen {
