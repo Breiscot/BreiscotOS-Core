@@ -3,70 +3,42 @@ import { Kernel } from './kernel/kernel.js';
 import { FileDesc, createPipe, createNullFile } from './kernel/file.js';
 import { installBin } from './userland/bin.js';
 
-const screenEl = document.getElementById('screen');
+const term = new window.Terminal({
+    cursorBlink: true, fontSize: 14,
+    fontFamily: 'Menlo, Consolas, monospace',
+    theme: { background: '#0a0a0c', foreground: '#e4e4e7', cursor: '#4ade80', selectionBackground: 'rgba(74,255,128,0.3)' }
+});
 
-// It writes the messages of the boot directly on the screen
-function say(text) {
-    screenEl.textContent += text;
-    screenEl.scrollTop = screenEl.scrollHeight;
-}
+term.open(document.getElementById('terminal'));
+term.focus();
+document.getElementById('window').addEventListener('click', () => term.focus());
 
-function createScreen() {
-    const decoder = new TextDecoder();
-    return new FileDesc({
-        async read() { return new Uint8Array(0); },
-        async write(data) { say(decoder.decode(data, { stream: true })); return data.length; },
-        close() {},
-    });
-}
+const decoder = new TextDecoder();
+const screen = new FileDesc({
+    async read() { return new Uint8Array(0); },
+    async write(data) { term.write(decoder.decode(data, { stream: true }).replace(/\n/g, '\r\n')); return data.length; },
+    close() {},
+});
+const stdinNull = createNullFile();
 
-const screen = createScreen();
-const stdin = createNullFile();
-
-// Boot
-say ('=== BreiscotOS Core ===\n');
 const k = new Kernel();
-say('[kernel] file system created\n');
-
 installBin(k.vfs);
 k.vfs.mkdirp('/etc');
-k.vfs.writeFile('/etc/motd', 'Welcome in BreiscotOS Core\n');
-say('[kernel] /bin installed\n\n');
+k.vfs.mkdirp('/home/user');
+k.vfs.writeFile('/etc/motd', 'Welcome to BreiscotOS Core — bsh\nkernel, syscalls.\n');
+k.vfs.writeFile('/etc/hostname', 'breiscot\n');
 
-async function run(argv) {
-    say('$ ' + argv.join(' ') + '\n');
-    try {
-        const p = k.spawn('/bin/' + argv[0], argv, undefined, { 0: stdin, 1: screen, 2: screen });
-        const code = await k.waitpid(p.pid);
-        if (code !== 0) say('(exit code ' + code + ')\n');
-    } catch (e) {
-        say(argv[0] + ': ' + e.message + '\n');
+const shellState = { cwd: '/', env: { PATH: '/bin', HOME: '/root', USER: 'root', TERM: 'xterm-256color' }};
+
+function splitPipes(line) {
+    const out = []; let cur = '', sq = false, dq = false;
+    for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === "'" && !dq) { sq = !sq; cur += c; continue; }
+        if (c === '"' && !sq) { dq = !dq; cur += c; continue; }
+        if (c === '|' && !sq && !dq) { out.push(cur); cur = ''; continue; }
+        cur += c;
     }
-    say('\n');
+    out.push(cur);
+    return out.map
 }
-
-async function pipeline(argvA, argvB) {
-    say('$ ' + argvA.join(' ') + ' | ' + argvB.join(' ') + '\n');
-    const [r, w] = createPipe();
-
-    const a = k.spawn('/bin/' + argvA[0], argvA, undefined, { 0: stdin, 1: w, 2: screen });
-    const b = k.spawn('/bin/' + argvB[0], argvB, undefined, { 0: r, 1: screen, 2: screen });
-
-    w.close();
-    r.close();
-
-    await k.waitpid(a.pid);
-    await k.waitpid(b.pid);
-    say('\n');
-}
-
-// TEST
-await run(['echo', 'Hello', 'by', 'BreiscotOS Core']);
-await run(['ls', '/bin']);
-await pipeline(['ls', '/bin'], ['cat']);
-await run(['cat', '/etc/motd']);
-await run(['cat', '/file/that/not/exist'])  // I'm testing that
-
-say('[kernel] processes that remain in tabel: ' + k.procs.size + '\n');
-
-window.k = k;
