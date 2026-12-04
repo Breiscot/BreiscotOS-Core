@@ -98,3 +98,61 @@ async function runPipeline(cmds) {
     for (const pid of pids) code = await k.waitpid(pid);
     return code;
 }
+async function executeLine(line) {
+    const cmds = splitPipes(line).map(parseArgs).filter(a => a.length);
+    if (!cmds.length) return;
+    if (cmds.length === 1) {
+        const [cmd, ...rest] = cmds[0];
+        if (cmd === 'cd') {
+            const target = rest[0] ?? shellState.env.HOME;
+            try {
+                const abs = k.vfs.normalize(shellState.cwd, target);
+                const st = k.vfs.stat(abs);
+                if (st.type !== 'dir') { term.writeln('cd: ' + target + ': Not a directory'); return; }
+                shellState.cwd = abs;
+            } catch (e) { term.writeln('cd: ' + e.message); }
+            return;
+        }
+        if (cmd === 'clear') { term.clear(); return; }
+        if (cmd === 'help') { term.writeln('commands: echo ls cat pwd uname whoami cd clear help'); term.writeln('try: ls /bin | cat    echo "Hello World"     cat /etc/motd'); return; }
+    }
+    await runPipeline(cmds);
+}
+
+const history = []; let histPos = -1;
+function readLine(prompt) {
+    return new Promise(resolve => {
+        let buf = '';
+        term.write(prompt);
+        const disp = term.onData(data => {
+            for (let i = 0; i < data.length;) {
+                if (data.startsWith('\x1b[A', i)) { i += 3;
+                    if (history.length) { if (histPos === -1) histPos = history.length - 1; else if (histPos > 0) histPos--; buf = history[histPos]; term.write('\r\x1b[K' + prompt + buf); }
+                    continue;
+                }
+                if (data.startsWith('\x1b[B', i)) { i += 3; 
+                    if (histPos !== -1) { histPos++; if (histPos >= history.length) { histPos = -1; buf = ''; term.write('\n\x1b[K' + prompt + buf); } }
+                    continue;
+                }
+                if (data.startsWith('\x1b[C', i) || data.startsWith('\x1b[D', i)) { i += 3; continue; }
+                const ch = data[i++];
+                if (ch === '\r') { term.write('\r\n'); disp.dispose(); if (buf.trim()) history.push(buf); histPos = -1; resolve(buf); return; }
+                else if (ch === '\x7f' || ch === '\b') { if (buf) { buf = buf.slice(0, -1); term.write('\b \b'); } }
+                else if (ch === '\x03') { term.write('^C\r\n'); disp.dispose(); histPos = -1; resolve(''); return; }
+                else if (ch === '\x04') { if (!buf) { disp.dispose(); resolve(null); return; } }
+                else if (ch === '\x0c') { term.clear(); term.write(prompt + buf); }
+                else if (ch === ' ') { buf += ch; term.write(ch); }
+            }
+        });
+    });
+}
+
+term.writeln('BreiscotOS Core 0.1.0 (bsh)');
+term.writeln('Write help, try: ls /bin | cat');
+while (true) {
+    const line = await readLine('root@breiscot:' + shellState.cwd + '# ');
+    if (line === null) { term.writeln('logout'); break; }
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    try { await executeLine(line); } catch (e) { term.writeln('bsh: ' + e.message); }
+}
+window.k = k;
