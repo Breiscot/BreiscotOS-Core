@@ -11,12 +11,20 @@
     <div id="wallpaper"></div>
     <div id="menubar"><span class="logo">BreiscotOS Core</span></div>
     <div id="window">
-        <div id="titlebar"><div class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="title">root — bsh — 80x24</div><div style="width:52px;"></div></div>
+        <div id="titlebar"><div class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="title">root — bsh</div><div style="width:52px;"></div></div>
         <div id="terminal"></div>
     </div>
-    <div id="dock"><div class="app active">>_</div><div class="app">APP</div><div class="app">APP</div></div>
+
+    <div id="dock">
+        <div class="app terminal active" title="Terminal"><i data-lucide="terminal"></i></div>
+        <div class="app finder" title="Finder"><i data-lucide="folder"></i></div>
+        <div class="app monitor" title="TaskManager"><i data-lucide="activity"></i></div>
+        <div class="app settings" title="Settings"><i data-lucide="settings"></i></div>
+    </div>
     
     <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
     <script type="module" src="src/main.js"></script>
 </body>
 </html>

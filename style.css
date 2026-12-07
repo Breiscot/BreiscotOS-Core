@@ -85,7 +85,7 @@ body {
 
 #terminal {
     flex: 1;
-    padding: 8px;
+    min-height: 0;
     overflow: hidden;
 }
 
@@ -128,4 +128,12 @@ body {
     color: #d4d4d4;
     font: 14px/1.4 Menlo, Consolas, monospace;
     white-space: pre-wrap;
+}
+
+.xterm{padding: 8px}
+
+.xterm .xterm-viewport{
+    background-color: transparent !important;
+    scrollbar-width: thin;
+    scrollbar-color: #3f3f46 transparent;
 }

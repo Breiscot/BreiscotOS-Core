@@ -9,8 +9,14 @@ const term = new window.Terminal({
     theme: { background: '#0a0a0c', foreground: '#e4e4e7', cursor: '#4ade80', selectionBackground: 'rgba(74,255,128,0.3)' }
 });
 
+const fit = new window.FitAddon.FitAddon();
+term.loadAddon(fit);
+
 term.open(document.getElementById('terminal'));
+fit.fit();
+new ResizeObserver(() => fit.fit()).observe(document.getElementById('terminal'));
 term.focus();
+
 document.getElementById('window').addEventListener('click', () => term.focus());
 
 const decoder = new TextDecoder();
@@ -22,6 +28,8 @@ const screen = new FileDesc({
 const stdinNull = createNullFile();
 
 const k = new Kernel();
+window.k = k;
+window.term = term;
 installBin(k.vfs);
 k.vfs.mkdirp('/etc');
 k.vfs.mkdirp('/home/user');
@@ -131,7 +139,7 @@ function readLine(prompt) {
                     continue;
                 }
                 if (data.startsWith('\x1b[B', i)) { i += 3; 
-                    if (histPos !== -1) { histPos++; if (histPos >= history.length) { histPos = -1; buf = ''; term.write('\n\x1b[K' + prompt + buf); } }
+                    if (histPos !== -1) { histPos++; if (histPos >= history.length) { histPos = -1; buf = ''; } else { buf = history[histPos]; } term.write('\r\x1b[K' + prompt + buf); }
                     continue;
                 }
                 if (data.startsWith('\x1b[C', i) || data.startsWith('\x1b[D', i)) { i += 3; continue; }
@@ -141,7 +149,7 @@ function readLine(prompt) {
                 else if (ch === '\x03') { term.write('^C\r\n'); disp.dispose(); histPos = -1; resolve(''); return; }
                 else if (ch === '\x04') { if (!buf) { disp.dispose(); resolve(null); return; } }
                 else if (ch === '\x0c') { term.clear(); term.write(prompt + buf); }
-                else if (ch === ' ') { buf += ch; term.write(ch); }
+                else if (ch >= ' ') { buf += ch; term.write(ch); }
             }
         });
     });
@@ -149,10 +157,12 @@ function readLine(prompt) {
 
 term.writeln('BreiscotOS Core 0.1.0 (bsh)');
 term.writeln('Write help, try: ls /bin | cat');
+
+if (window.lucide) window.lucide.createIcons();
+
 while (true) {
     const line = await readLine('root@breiscot:' + shellState.cwd + '# ');
     if (line === null) { term.writeln('logout'); break; }
     if (!line.trim() || line.trim().startsWith('#')) continue;
     try { await executeLine(line); } catch (e) { term.writeln('bsh: ' + e.message); }
 }
-window.k = k;

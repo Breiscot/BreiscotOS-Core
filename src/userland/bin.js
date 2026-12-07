@@ -1,7 +1,7 @@
 export function installBin(vfs) {
     vfs.mkdirp('/bin');
 
-    vfs.writeFile('/bin/echo', String.raw`#!js 
+    vfs.writeFile('/bin/echo', String.raw`#!js
         await sys.write(1, argv.slice(1).join(' ') + '\n');
         `, 0o755);
 

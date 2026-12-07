@@ -71,7 +71,7 @@ export class VFS {
 
     readdir(path) {
         const node = this.resolve(path);
-        if (node.type === 'dir') throw new KernelError('ENOTDIR', path);
+        if (node.type !== 'dir') throw new KernelError('ENOTDIR', path);
         return [...node.children.keys()].sort();
     }
 
