@@ -103,22 +103,6 @@ body {
     backdrop-filter: blur(20px)
 }
 
-.app {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(180deg, #2a2a2e, #17171a);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    font-size: 20px
-}
-
-.app.active {
-    outline: 2px solid #4ade80;
-}
-
 #screen {
     margin: 0;
     padding: 16px;
@@ -136,4 +120,54 @@ body {
     background-color: transparent !important;
     scrollbar-width: thin;
     scrollbar-color: #3f3f46 transparent;
+}
+
+.app {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35),inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
+    cursor: pointer;
+}
+
+.app:hover{
+    transform: translateY(-10px) scale(1.18);
+}
+
+.app svg{
+    width: 28px;
+    height: 28px;
+    stroke-width: 1.75;
+}
+
+.app.terminal{
+    background: linear-gradient(180deg, #3f3f46, #18181b);
+}
+
+.app.finder{
+    background: linear-gradient(180deg, #38bdf8, #2563eb);
+}
+
+.app.monitor{
+    background: linear-gradient(180deg, #4ade80, #15803d);
+}
+
+.app.settings{
+    background: linear-gradient(180deg, #a1a1aa, #52525b);
+}
+
+.app.active::after{
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #e4e4e7;
 }
