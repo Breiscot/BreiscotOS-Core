@@ -65,3 +65,39 @@ export function createPipe() {
 
     return [new FileDesc(reader), new FileDesc(writer)];
 }
+
+export function openVfsFile(vfs, path, mode = 'r') {
+    let node;
+    try {
+        node = vfs.resolve(path);
+    } catch (e) {
+        if (e.code !== 'ENOENT' || mode === 'r') throw e;
+        vfs.writeFile(path, '');
+        node = vfs.resolve(path);
+    }
+    if (node.type === 'dir') throw new KernelError('EISDIR', path);
+    if (mode === 'w') { node.data = new Uint8Array(0); node.mtime = Date.now(); }
+
+    let pos = 0;
+    return new FileDesc({
+        async read(max) {
+            if (mode !== 'r') throw new KernelError('EBADF');
+            const chunk = node.data.slice(pos, pos + max);
+            pos += chunk.length;
+            return chunk;
+        },
+        async write(data) {
+            if (mode === 'r') throw new KernelError('EBADF');
+            if (mode === 'a') pos = node.data.length;
+            const end = pos + data.length;
+            const next = new Uint8Array(Math.max(node.data.length, end));
+            next.set(node.data);
+            next.set(data, pos);
+            node.data = next;
+            node.mtime = Date.now();
+            pos = end;
+            return data.length;
+        },
+        close() {}, 
+    });
+}

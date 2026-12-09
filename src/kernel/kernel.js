@@ -1,5 +1,5 @@
 import { VFS } from './vfs.js';
-import { createPipe } from './file.js';
+import { createPipe, openVfsFile } from './file.js';
 import { KernelError } from './errno.js';
 
 class Process {
@@ -84,6 +84,10 @@ export class Kernel {
         return p;
     }
 
+    openFile(cwd, path, mode) {
+        return openVfsFile(this.vfs, this.vfs.normalize(cwd, path), mode);
+    }
+
     // That wait the end of a process
     async waitpid(pid) {
         const child = this.procs.get(pid);
@@ -104,6 +108,7 @@ export class Kernel {
             read:   (fd, max = 4096) => p.get(fd).impl.read(max),
             write:  (fd, data) => p.get(fd).impl.write(typeof data === 'string' ? enc.encode(data) : data),
             close:  fd => { p.get(fd).close(); p.fds.delete(fd); },
+            open: (path, mode = 'r') => p.allocFd(this.openFile(p.cwd, path, mode)),
             pipe:   () => { const [r, w] = createPipe(); return [p.allocFd(r), p.allocFd(w)]; },
             readFile:   path => this.vfs.readFile(abs(path)),
             writeFile:  (path, data) => this.vfs.writeFile(abs(path), data),
