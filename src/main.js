@@ -36,33 +36,101 @@ k.vfs.mkdirp('/home/user');
 k.vfs.writeFile('/etc/motd', 'Welcome to BreiscotOS Core — bsh\nkernel, syscalls.\n');
 k.vfs.writeFile('/etc/hostname', 'breiscot\n');
 
-const shellState = { cwd: '/', env: { PATH: '/bin', HOME: '/root', USER: 'root', TERM: 'xterm-256color' }};
+const shellState = { cwd: '/', lastStatus: 0, env: { PATH: '/bin', HOME: '/root', USER: 'root', TERM: 'xterm-256color' }};
 
-function splitPipes(line) {
-    const out = []; let cur = '', sq = false, dq = false;
+function readVar(line, i) {
+    const n = line[i + 1];
+    let name, end;
+    if (n === '?') { name = '?'; end = i + 1; }
+    else if (n === '{') {
+        const close = line.indexOf('}', i + 2);
+        if (close === -1) return { value: '$', end: i };
+        name = line.slice(i + 2, close); end = close;
+    }
+    else if (n && /[A-Za-z_]/.test(n)) {
+        let j = i + 1;
+        while (j < line.length && /[A-Za-z0-9_]/.test(line[j])) j++;
+        name = line.slice(i + 1, j); end = j - 1;
+    }
+    else return { value: '$', end: i };
+    const value = name === '?' ? String(shellState.lastStatus) : (shellState.env[name] ?? '');
+    return { value, end };
+}
+
+function tokenize(line) {
+    const tokens = [];
+    let cur = '', has = false, sq = false, dq = false;
+
+    const push = () => {
+        if (has) tokens.push({ t: 'word', v: cur });
+        cur = ''; has = false;
+    };
+
     for (let i = 0; i < line.length; i++) {
         const c = line[i];
-        if (c === "'" && !dq) { sq = !sq; cur += c; continue; }
-        if (c === '"' && !sq) { dq = !dq; cur += c; continue; }
-        if (c === '|' && !sq && !dq) { out.push(cur); cur = ''; continue; }
-        cur += c;
+
+        if (sq) {
+            if (c === "'") sq = false; else cur += c;
+            continue;
+        }
+        if (dq) {
+            if (c === "'") dq = false;
+            else if (c === '\\' && i + 1 < line.length && '"\\$'.includes(line[i + 1])) cur += line[++i];
+            else if (c === '$') { const r = readVar(line, i); cur += r.value; i = r.end; }
+            else cur += c;
+            continue; 
+        }
+
+        if (c === "'") { sq = true; has = true; continue; }
+        if (c === '"') { dq = true; has = true; continue; }
+        if (c === '\\') { if (i + 1 < line.length) { cur += line[++i]; has = true; } continue; }
+        if (c === '$') { const r = readVar(line, i); cur += r.value; i = r.end; if (r.value) has = true; continue; }
+        if (c === ' ' || c === '\t') { push(); continue; }
+
+        if (c === '|' || c === '<' || c === '>') {
+            let fd = null;
+            if (c === '>' && cur === '2' && has) { cur = ''; has = false; fd = 2; }
+            else push();
+            let op = c;
+            if ( c === '>' && line[i + 1] === '>') { op = '>>'; i++; }
+            tokens.push({ t: 'op', v: op, fd });
+            continue;
+        }
+
+        cur += c; has = true;
     }
-    out.push(cur);
-    return out.map(s => s.trim()).filter(Boolean);
+    if (sq || dq) throw new Error('Unterminated quote');
+    push();
+    return tokens;
 }
-function parseArgs(str) {
-    const args = []; let cur = '', sq = false, dq = false, esc = false;
-    for (let i = 0; i < str.length; i++) {
-        const c = str[i];
-        if (esc) { cur += c; esc = false; continue; }
-        if (c === '\\' && !sq) { esc = true; continue; }
-        if (c === "'" && !dq) { sq = !sq; continue; }
-        if (c === '"' && !sq) { dq = !dq; continue; }
-        if ((c === ' ' || c === '\t') && !sq && !dq) { if (cur) { args.push(cur); cur = ''; } continue; }
-        cur += c;
+
+function parseLine(line) {
+    const tokens = tokenize(line);
+    const cmds = [];
+    const fresh = () => ({ argv: [], in: null, out: null, err: null });
+    let cmd = fresh();
+
+    for (let i = 0; i < tokens.length; i++) {
+        const tk = tokens[i];
+        if (tk.t === 'word') { cmd.argv.push(tk.v); continue; }
+
+        if (tk.t === '|') {
+            if (!cmd.argv.length) throw new Error("Syntax error: unexpected `|'");
+            cmds.push(cmd); cmd = fresh();
+            continue;
+        }
+
+        // otherwise is a redirect
+        const target = tokens[++i];
+        if (!target || target.t !== 'word') throw new Error("Syntax error: unexpected end of line `newline'");
+        if (tk.v === '<') cmd.in = { path: target.v };
+        else if (tk.fd === 2) cmd.err = { path: target.v, append: tk.v === '>>' };
+        else cmd.out = { path: target.v, append: tk.v === '>>' };
     }
-    if (cur) args.push(cur);
-    return args;
+
+    if (cmd.argv.length) cmds.push(cmd);
+    else if (cmds.length) throw new Error("Syntax error near unexpected `|'");
+    return cmds;
 }
 
 function resolveCmd(name) {

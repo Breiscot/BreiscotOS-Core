@@ -48,4 +48,10 @@ export function installBin(vfs) {
     vfs.writeFile('/bin/whoami', String.raw`#!js
         await sys.write(1, 'root\n');
         `, 0o755);
+
+    vfs.writeFile('/bin/env', String.raw`#!js
+        for (const [key, value] of Object.entries(sys.env)) {
+            await sys.write(1, key + '=' + value + '\n');
+        }
+        `, 0o755);
 }
