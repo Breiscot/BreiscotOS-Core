@@ -155,30 +155,53 @@ function resolveCmd(name) {
 async function runPipeline(cmds) {
     let prevR = null;
     const pids = [];
-    for (let i = 0; i < cmds.length; i++) {
-        const argv = cmds[i];
-        let path;
-        try { path = resolveCmd(argv[0]); }
-        catch (e) { term.writeln('bsh: ' + e.message); if (prevR) { prevR.close(); prevR = null } return 127; }
+    let failed = 0;
+
+    for (let i = 0; i < cmds.length && !failed; i++) {
+        const cmd = cmds[i];
         const isLast = i === cmds.length - 1;
+        const toClose = [];
         let pipeR = null, pipeW = null;
-        if (!isLast) [pipeR, pipeW] = createPipe();
-        const fakeParent = { pid: 0, cwd: shellState.cwd, env: shellState.env };
-        const fdmap = { 0: prevR ?? stdinNull, 1: !isLast ? pipeW : screen, 2: screen };
-        try { pids.push(k.spawn(path, argv, fakeParent, fdmap).pid); }
-        catch (e) { term.writeln('bsh: ' + argv[0] + ': ' + e.message); if (pipeR) pipeR.close(); if (pipeW) pipeW.close(); if (prevR) prevR.close(); return 126; }
-        if (prevR) { prevR.close(); prevR = null; }
-        if (!isLast) { pipeW.close(); prevR = pipeR; }
+
+        try {
+            const path = resolveCmd(cmd.argv[0]);
+
+            let stdin = prevR ?? stdinNull;
+            if (cmd.in) { stdin = k.openFile(shellState.cwd, cmd.in.path, 'r'); toClose.push(stdin); }
+
+            let stdout = screen;
+            if (!isLast) { [pipeR, pipeW] = createPipe(); stdout = pipeW; }
+            if (cmd.out) { stdout = k.openFile(shellState.cwd, cmd.out.path, cmd.out.append ? 'a' : 'w'); toClose.push(stdout); }
+
+            let stderr = screen;
+            if (cmd.err) { stderr = k.openFile(shellState.cwd, cmd.err.path, cmd.err.append ? 'a' : 'w'); toClose.push(stderr); }
+
+            const fakeParent = { pid: 0, cwd: shellState.cwd, env: shellState.env };
+            pids.push(k.spawn(path, cmd.argv, fakeParent, { 0: stdin, 1: stdout, 2: stderr }).pid);
+
+            if (pipeW) pipeW.close();
+        } catch (e) {
+            term.writeln('bsh: ' + e.message);
+            failed = e.code === 'NOTFOUND' ? 127 : 126;
+            if (pipeW) pipeW.close();
+            if (pipeR) { pipeR.close(); pipeR = null; }
+        } finally {
+            toClose.forEach(f => f.close());
+            if (prevR) { prevR.close(); prevR = null; }
+        }
+        prevR = pipeR;
     }
+
     let code = 0;
     for (const pid of pids) code = await k.waitpid(pid);
-    return code;
+    return failed || code;
 }
+
 async function executeLine(line) {
-    const cmds = splitPipes(line).map(parseArgs).filter(a => a.length);
+    const cmds = parseLine(line);
     if (!cmds.length) return;
     if (cmds.length === 1) {
-        const [cmd, ...rest] = cmds[0];
+        const [cmd, ...rest] = cmds[0].argv;
         if (cmd === 'cd') {
             const target = rest[0] ?? shellState.env.HOME;
             try {
@@ -191,8 +214,21 @@ async function executeLine(line) {
         }
         if (cmd === 'clear') { term.clear(); return; }
         if (cmd === 'help') { term.writeln('commands: echo ls cat pwd uname whoami cd clear help'); term.writeln('try: ls /bin | cat    echo "Hello World"     cat /etc/motd'); return; }
+
+        if (cmds === 'export') {
+            for (const arg of rest) {
+                const eq = arg.indexOf('=');
+                if (eq > 0) shellState.env[arg.slice(0, eq)] = arg.slice(eq + 1);
+            }
+            return;
+        }
+        if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(cmd)) {
+            const eq = cmd.indexOf('=');
+            shellState.env[cmd.slice(0, eq)] = cmd.slice(eq + 1);
+            return;
+        }
     }
-    await runPipeline(cmds);
+    shellState.lastStatus = await runPipeline(cmds);
 }
 
 const history = []; let histPos = -1;
