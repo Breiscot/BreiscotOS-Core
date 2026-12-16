@@ -1,7 +1,6 @@
-// For the moment this is a "fake terminal", I will change it
-import { Kernel } from './kernel/kernel.js';
-import { FileDesc, createPipe, createNullFile } from './kernel/file.js';
-import { installBin } from './userland/bin.js';
+import { Kernel } from './src/kernel/kernel.js';
+import { FileDesc, createPipe, createNullFile } from './src/kernel/file.js';
+import { installBin } from './src/userland/bin.js';
 
 const term = new window.Terminal({
     cursorBlink: true, fontSize: 14,
