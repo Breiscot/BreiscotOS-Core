@@ -31,64 +31,6 @@ body {
     z-index: 10
 }
 
-#window{
-    position:fixed;
-    top:48px;
-    bottom:78px;
-    left:50%;
-    transform:translateX(-50%);
-    width:min(920px, 92vw);
-    background:rgba(10, 10, 12, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 12px;
-    display:flex;
-    flex-direction:column;
-    overflow:hidden;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55)
-}
-
-#titlebar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    background: rgba(255, 255, 255, 0.04);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 12px;
-    color: #a1a1aa
-}
-
-.lights {
-    display: flex;
-    gap: 7px;
-    width: 52px
-}
-
-.lights i {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    display:block
-}
-
-.r {
-    background: #ff5f57
-}
-
-.y {
-    background: #febc2e
-}
-
-.g {
-    background: #28c840
-}
-
-#terminal {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-}
-
 #dock {
     position: fixed;
     bottom: 12px;
@@ -122,30 +64,6 @@ body {
     scrollbar-color: #3f3f46 transparent;
 }
 
-.app {
-    position: relative;
-    width: 52px;
-    height: 52px;
-    border-radius: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35),inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
-    cursor: pointer;
-}
-
-.app:hover{
-    transform: translateY(-10px) scale(1.18);
-}
-
-.app svg{
-    width: 28px;
-    height: 28px;
-    stroke-width: 1.75;
-}
-
 .app.terminal{
     background: linear-gradient(180deg, #3f3f46, #18181b);
 }
@@ -170,4 +88,137 @@ body {
     height: 4px;
     border-radius: 50%;
     background: #e4e4e7;
+}
+
+:root{--accent:#4ade80;--dock-size:52px}
+
+#desktop{
+    position: fixed;
+    top: 28px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 16px;
+}
+
+#windows{
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+}
+
+#menubar{z-index: 6000;}
+
+#dock{z-index: 5000;}
+
+/* WINDOWS */
+
+.win{
+    position: absolute;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 320px;
+    min-height: 200px;
+    background: rgba(10, 10, 12, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    overflow: hidden;
+    resize: both;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+
+.win:not(.focused){box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);}
+.win:not(.focused) .titlebar{opacity: 0.6;}
+.win.min{display: none;}
+.win.max{
+    left: 0 !important;
+    top: 28px !important;
+    width: 100% !important;
+    height: calc(100% - 28px) !important;
+    border-radius: 0;
+    resize: none;
+}
+
+.titlebar{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(255,255,255,0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    color: #a1a1aa;
+    user-select: none;
+    touch-action: none;
+}
+
+.title{
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lights{
+    display: flex;
+    gap: 7px;
+    width: 52px;
+}
+
+.lights i{
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: block;
+    cursor: pointer;
+}
+
+.lights .r{
+    background: #ff5f57;
+}
+
+.lights .y{
+    background: #febc2e;
+}
+
+.lights .g{
+    background: #28c840;
+}
+
+.body{
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+}
+
+/* DOCK */
+.app{
+    position: relative;
+    width: var(--dock-size);
+    height: var(--dock-size);
+    border-radius: 25%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+    transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
+    cursor: pointer;
+}
+
+.app:hover{
+    transform: translateY(-10px) scale(1.18);
+}
+
+.app svg{
+    width: 55%;
+    height: 55%;
+    stroke-width: 1.75;
 }
