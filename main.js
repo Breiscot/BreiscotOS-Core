@@ -60,3 +60,9 @@ vm.exited.then(({ code, kind }) => {
 
 window.vm = vm;
 window.term = term;
+
+await vm.exec('sh', ['-c', `
+    hostname breiscotos-linux
+    echo breiscotos-linux > /etc/hostname
+    echo "Welcome in BreiscotOS Core" > /etc/motd
+    `], { user: 'root'});
