@@ -2,9 +2,18 @@ import { Terminal } from "xterm";
 import { FitAddon } from "xterm-addon-fit";
 import 'xterm/css/xterm.css';
 import { createKernel, checkSupport } from "unkernel";
+import { createWindow, isOpen } from "./windows.js";
 
 // Terminal with xterm.js
-const container = document.getElementById('terminal');
+const termWin = createWindow({
+    id: 'terminal',
+    title: 'root - Alpine Linux',
+    width: 820,
+    height: 500,
+    keepAlive: true,
+});
+termWin.body.style.background = '#0a0a0c';
+const container = termWin.body;
 
 const term = new Terminal({
     cursorBlink: true,
@@ -21,11 +30,11 @@ const term = new Terminal({
 const fit = new FitAddon();
 term.loadAddon(fit);
 term.open(container);
+container.addEventListener('click', () => term.focus());
 fit.fit();
 term.focus();
 
 new ResizeObserver(() => fit.fit()).observe(container);
-document.getElementById('window').addEventListener('click', () => term.focus());
 
 if (window.lucide) window.lucide.createIcons();
 
@@ -60,6 +69,23 @@ vm.exited.then(({ code, kind }) => {
 
 window.vm = vm;
 window.term = term;
+
+// Dock
+const dockApps = {
+    terminal: () => { termWin.show(); term.focus(); },
+};
+
+document.querySelectorAll('#dock .app').forEach((el) => {
+    el.addEventListener('click', () => dockApps[el.dataset.app]?.());
+});
+
+function refreshDock() {
+    document.querySelectorAll('#dock .app').forEach((el) => {
+        el.classList.toggle('active', isOpen(el.dataset.app));
+    });
+}
+document.addEventListener('wm-change', refreshDock);
+refreshDock();
 
 await vm.exec('sh', ['-c', `
     hostname breiscotos-linux
